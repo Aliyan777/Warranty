@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warranty Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef0ea;--card:#fbfbf8;--ink:#14232b;--muted:#5b6b70;--line:#cfd5cc;--ok:#0f6b5c;--okbg:#dcefe8;--warn:#a96a00;--warnbg:#f8ead0;--bad:#a63a28;--badbg:#f5dcd6;--accent:#14232b}
+@media (prefers-color-scheme:dark){:root{--paper:#0f1a1f;--card:#16252c;--ink:#e8ece6;--muted:#9bacb0;--line:#2b3d45;--ok:#5fd1b8;--okbg:#12362f;--warn:#f0b650;--warnbg:#3a2c10;--bad:#f08a75;--badbg:#3d1d17;--accent:#e8ece6}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:clamp(2rem,5vw,3.4rem);font-weight:800;font-stretch:78%;letter-spacing:-.01em;line-height:1;margin:0 0 10px}
+.lede{color:var(--muted);max-width:56ch;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:22px}
+.panel h2{font-size:1.05rem;margin:0 0 14px;font-weight:700}
+.field{margin-bottom:14px}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:5px}
+.hint{font-weight:400;color:var(--muted)}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:10px 11px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--ok);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.checks{display:grid;gap:8px;margin:6px 0 18px}
+.checks label{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:0}
+.checks input{width:auto;margin-top:4px}
+button{font:inherit;font-weight:700;width:100%;padding:13px;border:0;border-radius:4px;background:var(--accent);color:var(--paper);cursor:pointer}
+button:hover{opacity:.9}
+.err{color:var(--bad);font-size:.9rem;min-height:1.3em;margin:8px 0 0}
+#result{position:sticky;top:16px}
+.empty{color:var(--muted)}
+.summary{padding:14px 16px;border-radius:4px;margin-bottom:16px;font-weight:600}
+.summary.ok{background:var(--okbg);color:var(--ok)}
+.summary.warn{background:var(--warnbg);color:var(--warn)}
+.summary.bad{background:var(--badbg);color:var(--bad)}
+.plan{border-top:1px solid var(--line);padding:14px 0}
+.plan:first-of-type{border-top:0}
+.head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.name{font-weight:700}
+.tag{font-size:.8rem;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.bad{background:var(--badbg);color:var(--bad)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}
+.what{color:var(--muted);font-size:.9rem;margin:2px 0 8px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.bar.low>i{background:var(--warn)}
+.meta{font-size:.85rem;color:var(--muted)}
+.notes{margin:14px 0 0;padding:12px 14px;border-left:3px solid var(--warn);background:var(--warnbg);color:var(--ink);font-size:.9rem;border-radius:0 4px 4px 0}
+.notes p{margin:0 0 4px}.notes p:last-child{margin:0}
+footer{margin-top:28px;color:var(--muted);font-size:.85rem;max-width:70ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>What warranty covers my car?</h1>
+<p class="lede">Enter your car's details and see which warranties still apply, what each one covers, and how much time or distance you have left.</p>
+
+<div class="grid">
+<form class="panel" id="form" novalidate>
+  <h2>Your car</h2>
+  <div class="field"><label for="make">Make and model <span class="hint">(optional)</span></label><input id="make" placeholder="e.g. Toyota Corolla"></div>
+  <div class="field"><label for="date">Purchase or first registration date</label><input id="date" type="date"></div>
+  <div class="field"><label for="km">Odometer reading</label>
+    <div class="row"><input id="km" type="number" min="0" inputmode="numeric" placeholder="e.g. 42000"><select id="unit" aria-label="Distance unit"><option value="km">km</option><option value="mi">miles</option></select></div></div>
+  <div class="field"><label for="fuel">Powertrain</label>
+    <select id="fuel"><option value="ice">Petrol or diesel</option><option value="hybrid">Hybrid</option><option value="ev">Electric</option></select></div>
+  <div class="field"><label for="use">How is the car used?</label>
+    <select id="use"><option value="private">Private</option><option value="commercial">Commercial (deliveries, taxi, ride-share)</option></select></div>
+  <div class="field"><label for="service">Service history</label>
+    <select id="service"><option value="full">Serviced on schedule, with records</option><option value="partial">Some services missed</option><option value="none">No service records</option></select></div>
+  <div class="checks">
+    <label><input type="checkbox" id="mod"> The car has performance or engine modifications</label>
+    <label><input type="checkbox" id="salvage"> The car has a salvage, rebuilt, or total-loss history</label>
+  </div>
+  <button type="submit">Check my warranty</button>
+  <p class="err" id="err" role="alert"></p>
+</form>
+
+<section class="panel" id="result" aria-live="polite">
+  <h2>Your coverage</h2>
+  <p class="empty">Fill in the form to see which warranties apply to your car.</p>
+</section>
+</div>
+
+<footer>This tool gives an estimate based on standard terms. Your warranty booklet and the final decision from the manufacturer or dealer take priority.</footer>
+</div>
+
+<script>
+/* ===== EDIT THESE RULES TO MATCH YOUR REAL WARRANTY TERMS =====
+   years / km = coverage limits. appliesTo = powertrain types the plan covers.
+   commercialYears / commercialKm = reduced limits for commercial use (null = not covered). */
+const PLANS = [
+  { id:"comprehensive", name:"Comprehensive (bumper-to-bumper)", what:"Electrical, air conditioning, steering, suspension, and most other parts except wear items.",
+    years:3, km:60000, appliesTo:["ice","hybrid","ev"], commercialYears:null, commercialKm:null, needsService:false },
+  { id:"powertrain", name:"Powertrain", what:"Engine, transmission, and drive system.",
+    years:5, km:100000, appliesTo:["ice","hybrid","ev"], commercialYears:3, commercialKm:60000, needsService:true },
+  { id:"battery", name:"Hybrid and EV battery", what:"High-voltage battery, inverter, and electric drive motor.",
+    years:8, km:160000, appliesTo:["hybrid","ev"], commercialYears:5, commercialKm:100000, needsService:true },
+  { id:"corrosion", name:"Corrosion (body perforation)", what:"Rust that eats through body panels from the inside out.",
+    years:6, km:150000, appliesTo:["ice","hybrid","ev"], commercialYears:null, commercialKm:null, needsService:false },
+  { id:"extended", name:"Extended warranty (optional purchase)", what:"Paid plan you can buy after the factory warranty ends.",
+    years:10, km:200000, appliesTo:["ice","hybrid","ev"], commercialYears:null, commercialKm:null, needsService:false, isExtended:true }
+];
+const MI_TO_KM = 1.609344;
+/* ============================================================== */
+
+const $ = id => document.getElementById(id);
+$("date").max = new Date().toISOString().slice(0,10);
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const err = $("err"); err.textContent = "";
+  const dateVal = $("date").value;
+  let km = parseFloat($("km").value);
+  if (!dateVal) return err.textContent = "Enter the purchase or first registration date.";
+  if (isNaN(km) || km < 0) return err.textContent = "Enter the odometer reading as a positive number.";
+  const start = new Date(dateVal), now = new Date();
+  if (start > now) return err.textContent = "The date can't be in the future.";
+  if ($("unit").value === "mi") km *= MI_TO_KM;
+
+  const ageYears = (now - start) / (365.25*24*3600*1000);
+  const d = { ageYears, km, fuel:$("fuel").value, use:$("use").value, service:$("service").value, mod:$("mod").checked, salvage:$("salvage").checked };
+  render(evaluate(d), d);
+});
+
+function evaluate(d){
+  return PLANS.map(p => {
+    let status = "ok", reason = "", maxY = p.years, maxK = p.km;
+    if (!p.appliesTo.includes(d.fuel)) { return {p, status:"na", reason:"Doesn't apply to this type of car."}; }
+    if (d.salvage) return {p, status:"bad", reason:"Cars with a salvage or rebuilt history aren't eligible.", maxY, maxK};
+    if (d.mod) return {p, status:"bad", reason:"Modifications void this coverage.", maxY, maxK};
+    if (d.use === "commercial") {
+      if (p.commercialYears === null) return {p, status:"bad", reason:"Not available for commercial use.", maxY, maxK};
+      maxY = p.commercialYears; maxK = p.commercialKm;
+    }
+    const yLeft = maxY - d.ageYears, kLeft = maxK - d.km;
+    if (yLeft <= 0 || kLeft <= 0) {
+      const why = yLeft <= 0 && kLeft <= 0 ? "Both the time and distance limits have passed." : yLeft <= 0 ? "The time limit has passed." : "The distance limit has passed.";
+      return {p, status:"bad", reason:why, maxY, maxK, expired:true};
+    }
+    if (p.needsService && d.service === "none") return {p, status:"bad", reason:"Needs service records to be honoured.", maxY, maxK, yLeft, kLeft};
+    if (p.needsService && d.service === "partial") status = "warn", reason = "Missed services can cause a claim to be refused. Gather any records you have.";
+    return {p, status, reason, maxY, maxK, yLeft, kLeft};
+  });
+}
+
+const fmtKm = (n, unit) => Math.round(unit==="mi" ? n/MI_TO_KM : n).toLocaleString();
+function timeLeft(y){
+  const m = Math.floor(y*12);
+  if (m >= 12) return Math.floor(m/12) + " yr" + (m%12 ? " " + (m%12) + " mo" : "");
+  return m + " mo";
+}
+
+function render(rs, d){
+  const unit = $("unit").value;
+  const active = rs.filter(r => r.status==="ok" || r.status==="warn");
+  const factory = active.filter(r => !r.p.isExtended);
+  let sum;
+  if (factory.length) sum = `<div class="summary ok">${factory.length} factory warrant${factory.length>1?"ies apply":"y applies"} to your car.</div>`;
+  else if (active.length) sum = `<div class="summary warn">Your factory warranty has ended, but you can buy an extended plan.</div>`;
+  else sum = `<div class="summary bad">No warranty applies to your car right now.</div>`;
+
+  const label = {ok:"Covered", warn:"Covered, with a condition", bad:"Not covered"};
+  const html = rs.filter(r => r.status!=="na").map(r => {
+    const p = r.p;
+    let tag = r.status, text = label[r.status];
+    if (p.isExtended && (r.status==="ok"||r.status==="warn")) text = "Available to buy";
+    let bars = "";
+    if (r.yLeft > 0 && r.kLeft > 0 && !p.isExtended) {
+      const yp = Math.max(0, Math.min(100, r.yLeft/r.maxY*100)), kp = Math.max(0, Math.min(100, r.kLeft/r.maxK*100));
+      bars = `<div class="meta">Time left: ${timeLeft(r.yLeft)} of ${r.maxY} yr</div><div class="bar ${yp<25?"low":""}"><i style="width:${yp}%"></i></div>
+              <div class="meta">Distance left: ${fmtKm(r.kLeft,unit)} of ${fmtKm(r.maxK,unit)} ${unit}</div><div class="bar ${kp<25?"low":""}"><i style="width:${kp}%"></i></div>`;
+    } else if (p.isExtended && r.yLeft > 0) {
+      bars = `<div class="meta">Eligible for cars up to ${r.maxY} years old and ${fmtKm(r.maxK,unit)} ${unit}.</div>`;
+    }
+    return `<div class="plan"><div class="head"><span class="name">${p.name}</span><span class="tag ${tag}">${text}</span></div>
+      <div class="what">${p.what}</div>${bars}${r.reason?`<div class="meta">${r.reason}</div>`:""}</div>`;
+  }).join("");
+
+  const notes = [];
+  if (d.mod) notes.push("Remove or document modifications with your dealer. They can void your coverage.");
+  if (d.service !== "full") notes.push("Keep dated service receipts from now on. They protect your claims.");
+  $("result").innerHTML = `<h2>Your coverage</h2>${sum}${html}${notes.length?`<div class="notes">${notes.map(n=>`<p>${n}</p>`).join("")}</div>`:""}`;
+  if (window.innerWidth <= 800) $("result").scrollIntoView({behavior:"smooth"});
+}
+</script>
+</body>
+</html>
